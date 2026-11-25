@@ -166,6 +166,7 @@ function renderLog() {
   var data = loadLog();
   var box = $('log-list');
   box.innerHTML = '';
+  clearSendPanel();
   if (!data.entries.length) {
     var empty = el('div', 'card');
     empty.appendChild(el('p', 'muted', 'No timing jobs logged yet. Time a bike on the Timing tab and save the result — it lands here.'));
@@ -196,11 +197,84 @@ function renderLog() {
       renderLog();
     });
     card.appendChild(del);
+    var send = el('button', 'secondary', 'Send to Bike Log');
+    send.type = 'button';
+    send.addEventListener('click', function () { renderSendPanel(e); });
+    card.appendChild(send);
     box.appendChild(card);
   });
 }
 
 function logJSON() { return JSON.stringify(loadLog(), null, 2); }
+
+/* Send a saved log entry to the Bike Maintenance Log
+ * (HANDOFF-FORMAT.md v1.2 draft, kind "timing-to-task"). The log
+ * keeps a free-text bike name per entry, so the panel asks which
+ * roster bike — three radios, none pre-selected, and the Send
+ * button stays disabled until one is picked. No bike, no send:
+ * Timing_Handoff.buildUrl throws without a roster bike, and the
+ * panel never offers a default. An entry logged against "Other"
+ * (or any free text that is none of the three) cannot be sent at
+ * all — the panel says so and offers no Send button. On send the
+ * link opens the Bike Log, which shows its own confirm card
+ * before writing anything. */
+function clearSendPanel() {
+  var host = $('send-panel');
+  if (host) host.innerHTML = '';
+}
+function renderSendPanel(entry) {
+  var host = $('send-panel');
+  if (!host) return;
+  var html = [];
+  html.push('<div class="card"><h3 style="margin-top:0">Send this timing job to the Bike Log?</h3>');
+  html.push('<p><strong>' + esc(entry.bike) + ' — ' + esc(entry.date) + '</strong> · ' +
+    esc(entry.ignition === 'dyna-2000i' ? 'Dyna 2000i' : 'Stock module') + ' · ' + esc(entry.method) +
+    (entry.curve ? ' · curve ' + esc(entry.curve) : '') + '</p>');
+  html.push('<p>' + esc(entry.result) + '</p>');
+  if (!Timing_Handoff.isSendableBike(entry)) {
+    html.push('<p>This entry is logged against &ldquo;' + esc(entry.bike) +
+      '&rdquo;, which is not one of the three roster bikes, so it has no bike to send to. ' +
+      'Log that job in the Bike Log by hand.</p>');
+    html.push('<button type="button" class="secondary" id="send-cancel">Close</button></div>');
+    host.innerHTML = html.join('');
+    $('send-cancel').addEventListener('click', clearSendPanel);
+    host.scrollIntoView();
+    return;
+  }
+  html.push('<p>Which bike is this job for? The timing log keeps a free-text bike name, ' +
+    'so it cannot tell on its own — pick the roster bike.</p>');
+  Timing_Handoff.ROSTER.forEach(function (b) {
+    html.push('<label><input type="radio" name="send-bike" value="' + esc(b.rosterKey) + '"> ' +
+      esc(b.name) + '</label>');
+  });
+  html.push('<p class="muted">The Bike Log adds it as one task — &ldquo;Ignition timing — check / adjust&rdquo;, ' +
+    'every 5,000 miles (FSM #99482-98 Ch. 1 + Ch. 8) — and asks you to confirm there ' +
+    'before it writes anything. Nothing is sent until you pick a bike.</p>');
+  html.push('<button type="button" id="send-to-bikelog" disabled>Send to Bike Log</button> ' +
+    '<button type="button" class="secondary" id="send-cancel">Cancel</button> ' +
+    '<span class="muted" id="send-note"></span></div>');
+  host.innerHTML = html.join('');
+  host.querySelectorAll('input[name="send-bike"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      $('send-to-bikelog').disabled = false;
+    });
+  });
+  $('send-cancel').addEventListener('click', clearSendPanel);
+  $('send-to-bikelog').addEventListener('click', function () {
+    var picked = host.querySelector('input[name="send-bike"]:checked');
+    if (!picked) {
+      $('send-note').textContent = 'Pick a bike first.';
+      return;
+    }
+    var bike = Timing_Handoff.bikeForKey(picked.value);
+    try {
+      window.location.href = Timing_Handoff.buildUrl(entry, bike);
+    } catch (err) {
+      $('send-note').textContent = 'Could not send: ' + err.message;
+    }
+  });
+  host.scrollIntoView();
+}
 
 $('log-export').addEventListener('click', function () {
   var blob = new Blob([logJSON()], { type: 'application/json' });
@@ -579,6 +653,14 @@ $('l-run').addEventListener('click', function () {
 renderTimingSteps();
 renderDynaSuggest();
 renderLog();
+
+/* Service-worker update button (sw-update.js): hidden until a new
+ * version is waiting. Lives in the bottom nav — its buttons hold
+ * still on :hover (styles.css:389), unlike the house button rule.
+ * Guarded so the helper keeps working if the module ever fails
+ * to load. */
+var swUpdate = (typeof PG_SWUpdate !== 'undefined')
+  ? PG_SWUpdate.init({ container: document.querySelector('nav.nav') }) : null;
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {

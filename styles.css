@@ -207,6 +207,17 @@ button, .btn {
 
 button:hover { transform: translate(-1px, -2px); box-shadow: var(--shadow), var(--glow); }
 button:active { transform: translate(2px, 2px); box-shadow: var(--shadow); }
+/* Service-worker update button (sw-update.js): hidden until a new
+ * version is waiting — tap it and the new worker takes over. Lives in
+ * the bottom nav, styled as a nav item; the :hover hold keeps it still
+ * on touch, like the other nav buttons. */
+.nav button.pg-sw-update {
+  flex: none; width: auto; margin: 4px; padding: 10px 14px;
+  border: 1px solid #9d6bff; border-radius: 8px;
+  background: #9d6bff; color: #070709;
+  font-weight: 700; text-align: center; cursor: pointer;
+}
+.nav button.pg-sw-update:hover { transform: none !important; border-color: #9d6bff; color: #070709; box-shadow: none; }
 
 button.secondary { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line-strong); }
 button.danger { background: var(--signal); color: #fff; border-color: var(--signal); }

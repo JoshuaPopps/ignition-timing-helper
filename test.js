@@ -179,5 +179,143 @@ throws('log entry rejects empty result', function () {
   T.validateLogEntry({ date: '2026-11-18', bike: 'x', ignition: 'stock', method: 'static', result: '  ' });
 });
 
+/* Handoff — send a log entry to the Bike Log (kind timing-to-task). */
+var fs = require('fs');
+var path = require('path');
+var _sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+var _html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+var _appjs = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+var H = require('./handoff.js');
+var BikeLog = require('../bike-maintenance-log-pwa/app.js');
+
+function sampleEntry(overrides) {
+  var e = {
+    date: '2026-11-25', bike: '1995 Fat Boy', ignition: 'dyna-2000i',
+    method: 'dynamic', curve: 2,
+    result: 'Mark centered at full advance, no ping on a test ride.',
+    notes: 'Switched from curve 3 after pinging on curve 2 was cured — recheck after 500 miles.'
+  };
+  if (overrides) Object.keys(overrides).forEach(function (k) { e[k] = overrides[k]; });
+  return e;
+}
+
+console.log('Handoff — timing entry to bike log');
+check('handoff roster is exactly b1/b2/b3 with the helper bike names',
+  H.ROSTER.map(function (b) { return b.rosterKey; }).join(',') === 'b1,b2,b3' &&
+  H.ROSTER.map(function (b) { return b.name; }).join('|') === '1995 Fat Boy|1990 Softail|1947 Knucklehead');
+check('handoff derived final-advance table matches timing.js DYNA.curves',
+  [1, 2, 3, 4].every(function (c) { return H.DYNA_FINAL_ADVANCE_DEG[c] === T.DYNA.curves[c].finalDeg; }));
+check('handoff stock advance and check interval match timing.js FACTORY',
+  H.STOCK_DYNAMIC_ADVANCE_DEG === T.FACTORY.timingSettingDeg &&
+  H.CHECK_INTERVAL_MILES === T.FACTORY.checkIntervalMiles);
+check('finalAdvanceFor: Dyna curves 1–4 map 35/35/32/30',
+  H.finalAdvanceFor(sampleEntry({ curve: 1 })) === 35 &&
+  H.finalAdvanceFor(sampleEntry({ curve: 2 })) === 35 &&
+  H.finalAdvanceFor(sampleEntry({ curve: 3 })) === 32 &&
+  H.finalAdvanceFor(sampleEntry({ curve: 4 })) === 30);
+check('finalAdvanceFor: stock dynamic is the factory 20° BTDC',
+  H.finalAdvanceFor(sampleEntry({ ignition: 'stock', curve: null })) === 20);
+check('finalAdvanceFor: stock check, stock static, and Dyna with no curve are null',
+  H.finalAdvanceFor(sampleEntry({ ignition: 'stock', method: 'check', curve: null })) === null &&
+  H.finalAdvanceFor(sampleEntry({ ignition: 'stock', method: 'static', curve: null })) === null &&
+  H.finalAdvanceFor(sampleEntry({ curve: null })) === null);
+check('entry is sendable only for the three roster bikes',
+  H.isSendableBike(sampleEntry()) === true &&
+  H.isSendableBike(sampleEntry({ bike: 'Other' })) === false &&
+  H.isSendableBike(sampleEntry({ bike: 'Fat Boy' })) === false &&
+  H.isSendableBike(sampleEntry({ bike: '1995 Fat Boy Bobber' })) === false);
+(function () {
+  var env = H.buildEnvelope(sampleEntry(), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  check('handoff envelope carries the entry verbatim plus the derived fields',
+    env.format === 'pocket-garage-handoff' && env.version === 1 &&
+    env.kind === 'timing-to-task' && env.from === 'ignition-timing-helper' &&
+    env.bike.rosterKey === 'b1' && env.bike.name === '1995 Fat Boy' &&
+    env.payload.timing.date === '2026-11-25' &&
+    env.payload.timing.ignition === 'dyna-2000i' &&
+    env.payload.timing.method === 'dynamic' && env.payload.timing.curve === 2 &&
+    env.payload.timing.finalAdvanceDeg === 35 &&
+    env.payload.timing.result === 'Mark centered at full advance, no ping on a test ride.' &&
+    env.payload.timing.notes.indexOf('Switched from curve 3') === 0 &&
+    env.payload.timing.source === 'Dynatek 2801103 Rev. C (curves/final advance); FSM #99482-98 Ch. 1 + Ch. 8 (factory 20° BTDC check)');
+  check('handoff envelope carries the cited 5,000-mile suggestion, never an invented interval',
+    env.payload.suggestedTaskName === 'Ignition timing — check / adjust' &&
+    env.payload.suggestedIntervalMiles === 5000 &&
+    env.payload.intervalSource === 'FSM #99482-98 Ch. 1 + Ch. 8: check timing every 5,000 miles');
+  check('stock entry sends curve null and the FSM-only source',
+    (function () {
+      var s = H.buildEnvelope(sampleEntry({ ignition: 'stock', method: 'dynamic', curve: null }), { rosterKey: 'b2', name: '1990 Softail' });
+      return s.payload.timing.curve === null && s.payload.timing.finalAdvanceDeg === 20 &&
+        s.payload.timing.source === 'FSM #99482-98 Ch. 1 + Ch. 8 (factory 20° BTDC check)';
+    })());
+  check('handoff envelope carries no jet size, part number, or price',
+    JSON.stringify(env).toLowerCase().indexOf('jet') < 0 &&
+    JSON.stringify(env).indexOf('$') < 0);
+})();
+throws('buildEnvelope throws with no bike picked', function () {
+  H.buildEnvelope(sampleEntry(), null);
+});
+throws('buildEnvelope throws with an unknown roster key', function () {
+  H.buildEnvelope(sampleEntry(), { rosterKey: 'b9', name: 'No Such Bike' });
+});
+throws('buildEnvelope throws with an Other bike', function () {
+  H.buildEnvelope(sampleEntry({ bike: 'Other' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+});
+throws('buildEnvelope throws with a free-text bike that is none of the three', function () {
+  H.buildEnvelope(sampleEntry({ bike: 'Fat Boy' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+});
+throws('buildEnvelope throws with a Dyna curve of 5', function () {
+  H.buildEnvelope(sampleEntry({ curve: 5 }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+});
+throws('buildEnvelope throws with a bad date', function () {
+  H.buildEnvelope(sampleEntry({ date: 'Nov 25' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+});
+(function () {
+  var url = H.buildUrl(sampleEntry(), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  check('handoff url targets the bike log and round-trips through base64url',
+    url.indexOf('https://joshuapopps.github.io/bike-maintenance-log-pwa/?handoff=') === 0 &&
+    /^[-A-Za-z0-9_]+$/.test(url.split('handoff=')[1]));
+  var parsed = BikeLog.parsePocketHandoff(url.split('handoff=')[1]);
+  check('sent envelope passes the real bike-log receiver end to end',
+    parsed.kind === 'timing-to-task' && parsed.payload.timing.finalAdvanceDeg === 35 &&
+    parsed.payload.suggestedIntervalMiles === 5000);
+  var store = BikeLog.emptyStore();
+  var rb = BikeLog.addBike(store, { name: '1995 Fat Boy', odometer: '10000' });
+  var rid = Object.keys(store.bikes).filter(function (id) { return store.bikes[id] === rb; })[0];
+  var res = BikeLog.resolvePocketHandoffBike(store, parsed);
+  check('sent envelope resolves by name to the Fat Boy',
+    res.status === 'matched' && res.via === 'name' && res.bikeId === rid);
+  var draft = BikeLog.taskFromHandoff(store, parsed, rid);
+  check('sent envelope drafts the timing task with the timing citation',
+    draft.name === 'Ignition timing — check / adjust' && draft.existingTaskId === null &&
+    draft.notes.indexOf('From the Ignition Timing Helper, 2026-11-25:') === 0);
+  throws('buildUrl refuses an over-long entry instead of truncating it', function () {
+    H.buildUrl(sampleEntry({ result: new Array(9000).join('x') }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  });
+})();
+check('handoff wiring: log rows offer Send, the panel asks, send stays blocked',
+  _html.indexOf('src="handoff.js"') >= 0 &&
+  _html.indexOf('id="send-panel"') >= 0 &&
+  _appjs.indexOf('Send to Bike Log') >= 0 &&
+  _appjs.indexOf('name="send-bike"') >= 0 &&
+  _appjs.indexOf('id="send-to-bikelog" disabled') >= 0 &&
+  _appjs.indexOf('Timing_Handoff.buildUrl') >= 0 &&
+  _appjs.indexOf('window.location.href') >= 0);
+check('sw.js precaches handoff.js', _sw.indexOf('handoff.js') >= 0);
+
+/* Service-worker update button wiring (sw-update.js). */
+check('sw.js caches v6', _sw.indexOf('ignition-timing-helper-v6') >= 0);
+check('sw.js precaches sw-update.js', _sw.indexOf('sw-update.js') >= 0);
+check('sw.js has the SKIP_WAITING message handler',
+  _sw.indexOf("addEventListener('message'") >= 0 && _sw.indexOf('SKIP_WAITING') >= 0);
+check('sw.js does not call skipWaiting on install',
+  (_sw.split('self.skipWaiting()').length - 1) === 1, 'self.skipWaiting() count: ' + (_sw.split('self.skipWaiting()').length - 1));
+check('index.html loads sw-update.js before app.js',
+  _html.indexOf('src="sw-update.js"') >= 0 &&
+  _html.indexOf('src="sw-update.js"') < _html.indexOf('src="app.js"'));
+check('app.js calls PG_SWUpdate.init', _appjs.indexOf('PG_SWUpdate.init') >= 0);
+check('sw-update.js vendored byte-identical to canonical',
+  fs.readFileSync(path.join(__dirname, 'sw-update.js'), 'utf8') ===
+  fs.readFileSync(path.join(__dirname, '..', '..', 'sw-update.js'), 'utf8'));
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed.');
 process.exit(failed ? 1 : 0);

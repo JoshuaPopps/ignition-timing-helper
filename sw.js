@@ -1,9 +1,9 @@
 /* Ignition Timing Helper service worker — caches the app shell so the
  * helper works offline in the garage. Plain JavaScript, no runtime
  * download, no network at all. Version the cache name on release. */
-var CACHE = 'ignition-timing-helper-v4';
+var CACHE = 'ignition-timing-helper-v6';
 var ASSETS = [
-  './', './index.html', './timing.js', './app.js', './styles.css',
+  './', './index.html', './timing.js', './handoff.js', './app.js', './sw-update.js', './styles.css',
   './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
@@ -12,8 +12,15 @@ self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
       return cache.addAll(ASSETS);
-    }).then(function () { return self.skipWaiting(); })
+    })
   );
+});
+
+/* Update button (sw-update.js): the waiting worker takes over only
+ * when the user taps — no skipWaiting on install, or the button
+ * would never get a waiting worker to show for. */
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
