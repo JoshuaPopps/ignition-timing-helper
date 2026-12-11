@@ -255,9 +255,10 @@ function suggestCurve(build) {
 function markArc(diameterIn, degrees) {
   if (!(diameterIn > 0)) throw new Error('Flywheel diameter must be a positive number (inches).');
   if (!(degrees >= 0) || degrees > 360) throw new Error('Degrees must be between 0 and 360.');
-  var inches = round2(Math.PI * diameterIn * degrees / 360);
-  // Derive mm from the rounded inches so the two displayed numbers agree.
-  return { inches: inches, mm: round2(inches * 25.4) };
+  var inchesExact = Math.PI * diameterIn * degrees / 360;
+  // mm from the UNROUNDED inches (rounding first cost up to ~0.09 mm);
+  // each figure is rounded only for display.
+  return { inches: round2(inchesExact), mm: round2(inchesExact * 25.4) };
 }
 
 /* Degrees of crank rotation for a measured arc distance on a
@@ -281,14 +282,22 @@ function round2(x) { return Math.round(x * 100) / 100; }
 /* ------------------------------------------------------------------ */
 
 /* Coil resistance check against the factory spec (#99482-98).
- * Pass null for a side you did not measure. */
+ * Pass null for a side you did not measure. The factory verdict is
+ * unchanged; the primary ALSO reports whether it falls in the Dyna
+ * 2000i's wider accepted range (DYNA.coilPrimaryOhms, already sourced
+ * in this file), so a good 3.2-3.5 ohm Dyna coil is not told to
+ * replace itself. No spec value is changed by this. */
 function coilCheck(primaryOhms, secondaryOhms) {
   var p = FACTORY.coilPrimaryOhms, s = FACTORY.coilSecondaryOhms;
+  var d = DYNA.coilPrimaryOhms;
   var out = { primary: null, secondary: null, verdict: '', ok: null };
   if (primaryOhms !== null && primaryOhms !== undefined && primaryOhms !== '') {
     var pv = Number(primaryOhms);
     if (isNaN(pv)) throw new Error('Primary resistance must be a number.');
-    out.primary = { value: pv, spec: p, ok: pv >= p[0] && pv <= p[1] };
+    out.primary = {
+      value: pv, spec: p, ok: pv >= p[0] && pv <= p[1],
+      dynaSpec: d, dynaOk: pv >= d[0] && pv <= d[1]
+    };
   }
   if (secondaryOhms !== null && secondaryOhms !== undefined && secondaryOhms !== '') {
     var sv = Number(secondaryOhms);
@@ -300,11 +309,20 @@ function coilCheck(primaryOhms, secondaryOhms) {
   }
   var tested = [out.primary, out.secondary].filter(Boolean);
   out.ok = tested.every(function (t) { return t.ok; });
-  out.verdict = out.ok
-    ? 'In spec. Coil primary ' + p[0] + '–' + p[1] + ' Ω, secondary ' +
-      s[0].toLocaleString('en-US') + '–' + s[1].toLocaleString('en-US') + ' Ω (factory #99482-98).'
-    : 'Out of spec — replace the coil. Factory spec is primary ' + p[0] + '–' + p[1] +
+  if (out.ok) {
+    out.verdict = 'In spec. Coil primary ' + p[0] + '–' + p[1] + ' Ω, secondary ' +
+      s[0].toLocaleString('en-US') + '–' + s[1].toLocaleString('en-US') + ' Ω (factory #99482-98).';
+  } else if (out.primary && !out.primary.ok && out.primary.dynaOk &&
+             (!out.secondary || out.secondary.ok)) {
+    /* Only the primary is out, and only against the narrower factory
+     * range: acceptable for a Dyna 2000i, not for the stock module. */
+    out.verdict = 'Out of factory spec (primary ' + p[0] + '–' + p[1] + ' Ω), but inside the ' +
+      'Dyna 2000i accepted primary range (' + d[0] + '–' + d[1] + ' Ω) — fine with a 2000i, ' +
+      'replace it if you run the stock module.';
+  } else {
+    out.verdict = 'Out of spec — replace the coil. Factory spec is primary ' + p[0] + '–' + p[1] +
       ' Ω, secondary ' + s[0].toLocaleString('en-US') + '–' + s[1].toLocaleString('en-US') + ' Ω.';
+  }
   return out;
 }
 

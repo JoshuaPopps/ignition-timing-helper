@@ -88,8 +88,8 @@ console.log('Flywheel mark math');
 var arc = T.markArc(8.5, 20);
 check('20° on an 8.5 in flywheel ≈ 1.48 in',
   Math.abs(arc.inches - 1.48) < 0.01, 'got ' + arc.inches);
-check('arc in mm matches inches × 25.4',
-  Math.abs(arc.mm - arc.inches * 25.4) < 0.01);
+check('arc mm comes from unrounded inches (exact arc × 25.4)',
+  Math.abs(arc.mm - (Math.PI * 8.5 * 20 / 360) * 25.4) < 0.01, 'got ' + arc.mm);
 check('0° is 0 arc', T.markArc(8.5, 0).inches === 0);
 check('360° is the full circumference',
   Math.abs(T.markArc(8.5, 360).inches - Math.PI * 8.5) < 0.01);
@@ -116,6 +116,21 @@ check('boundary 2.5 Ω passes', T.coilCheck(2.5, null).ok === true);
 check('boundary 3.1 Ω passes', T.coilCheck(3.1, null).ok === true);
 check('3.2 Ω primary fails factory spec (but is in Dyna range — verdict says factory)',
   T.coilCheck(3.2, null).ok === false);
+check('3.2 Ω primary reports dynaOk against the 2.5–3.5 Dyna range',
+  T.coilCheck(3.2, null).primary.dynaOk === true &&
+  T.coilCheck(3.2, null).primary.dynaSpec[0] === 2.5 &&
+  T.coilCheck(3.2, null).primary.dynaSpec[1] === 3.5);
+check('3.5 Ω boundary is dynaOk, 3.6 Ω is not',
+  T.coilCheck(3.5, null).primary.dynaOk === true &&
+  T.coilCheck(3.6, null).primary.dynaOk === false);
+check('3.2 Ω verdict accepts it for a 2000i instead of saying replace',
+  T.coilCheck(3.2, 11000).verdict.indexOf('Dyna 2000i') >= 0 &&
+  T.coilCheck(3.2, 11000).verdict.indexOf('replace the coil') < 0);
+check('bad secondary still says replace even with a Dyna-range primary',
+  T.coilCheck(3.2, 8000).verdict.indexOf('replace the coil') >= 0);
+check('factory spec values unchanged (2.5–3.1 / 10,000–12,500)',
+  T.FACTORY.coilPrimaryOhms[0] === 2.5 && T.FACTORY.coilPrimaryOhms[1] === 3.1 &&
+  T.FACTORY.coilSecondaryOhms[0] === 10000 && T.FACTORY.coilSecondaryOhms[1] === 12500);
 throws('coil check with no measurements throws', function () { T.coilCheck(null, null); });
 throws('coil check rejects non-numbers', function () { T.coilCheck('x', null); });
 
@@ -303,7 +318,9 @@ check('handoff wiring: log rows offer Send, the panel asks, send stays blocked',
 check('sw.js precaches handoff.js', _sw.indexOf('handoff.js') >= 0);
 
 /* Service-worker update button wiring (sw-update.js). */
-check('sw.js caches v6', _sw.indexOf('ignition-timing-helper-v6') >= 0);
+check('sw.js caches v7', _sw.indexOf('ignition-timing-helper-v7') >= 0);
+check('sw.js activate deletes only own-prefix caches',
+  _sw.indexOf("k !== CACHE && k.indexOf('ignition-timing-helper-') === 0") >= 0);
 check('sw.js precaches sw-update.js', _sw.indexOf('sw-update.js') >= 0);
 check('sw.js has the SKIP_WAITING message handler',
   _sw.indexOf("addEventListener('message'") >= 0 && _sw.indexOf('SKIP_WAITING') >= 0);

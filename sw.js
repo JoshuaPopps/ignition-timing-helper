@@ -1,7 +1,7 @@
 /* Ignition Timing Helper service worker — caches the app shell so the
  * helper works offline in the garage. Plain JavaScript, no runtime
  * download, no network at all. Version the cache name on release. */
-var CACHE = 'ignition-timing-helper-v6';
+var CACHE = 'ignition-timing-helper-v7';
 var ASSETS = [
   './', './index.html', './timing.js', './handoff.js', './app.js', './sw-update.js', './styles.css',
   './manifest.webmanifest',
@@ -26,7 +26,11 @@ self.addEventListener('message', function (e) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
+      return Promise.all(keys.filter(function (k) {
+        /* Cache Storage is per-origin and sibling Pocket Garage apps
+         * share this origin — delete ONLY this app's old caches. */
+        return k !== CACHE && k.indexOf('ignition-timing-helper-') === 0;
+      })
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );

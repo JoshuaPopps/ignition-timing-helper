@@ -493,9 +493,13 @@ $('c-run').addEventListener('click', function () {
     var div = el('div', 'card');
     var lines = '';
     if (r.primary) {
-      lines += '<p>Primary: <strong>' + r.primary.value + ' Ω</strong> — spec ' +
+      lines += '<p>Primary: <strong>' + r.primary.value + ' Ω</strong> — factory spec ' +
         r.primary.spec[0] + '–' + r.primary.spec[1] + ' Ω — ' +
-        (r.primary.ok ? 'PASS' : 'FAIL') + '</p>';
+        (r.primary.ok ? 'PASS' : 'FAIL') +
+        (!r.primary.ok && r.primary.dynaOk
+          ? ' — but PASS for the Dyna 2000i (' + r.primary.dynaSpec[0] + '–' +
+            r.primary.dynaSpec[1] + ' Ω)'
+          : '') + '</p>';
     }
     if (r.secondary) {
       lines += '<p>Secondary: <strong>' + r.secondary.value.toLocaleString('en-US') +
