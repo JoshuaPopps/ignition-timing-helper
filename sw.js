@@ -1,7 +1,7 @@
 /* Ignition Timing Helper service worker — caches the app shell so the
  * helper works offline in the garage. Plain JavaScript, no runtime
  * download, no network at all. Version the cache name on release. */
-var CACHE = 'ignition-timing-helper-v13';
+var CACHE = 'ignition-timing-helper-v14';
 var ASSETS = [
   './bike-profile.js',
   './bike-families.js',
