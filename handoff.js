@@ -29,11 +29,30 @@
    * bikes as the Evo Diagnostic and the Dyno. The names here are
    * the timing helper's LOG_BIKES names, so they match what the
    * log shows; the roster key is what the receiver pins on. */
+  /* Demo roster (Dec 20, 2026): ONE generic demo bike. The picker is
+   * profile-driven — rosterFromBikes() turns the shared bike profile
+   * (pocket-garage-bikes, same origin) into picker entries, so bikes
+   * the rider adds later show up with no rework. With no profile on
+   * this phone, the demo Fat Boy is the only entry. */
   var ROSTER = [
-    { rosterKey: "b1", name: "1995 Fat Boy" },
-    { rosterKey: "b2", name: "1990 Softail" },
-    { rosterKey: "b3", name: "1947 Knucklehead" }
+    { rosterKey: "b1", name: "1995 Harley-Davidson Fat Boy (demo)" }
   ];
+  function rosterFromBikes(bikes) {
+    if (!Array.isArray(bikes)) return ROSTER.slice();
+    var out = [];
+    bikes.forEach(function (b) {
+      if (b && typeof b.key === "string" && b.key && typeof b.name === "string" && b.name) {
+        out.push({ rosterKey: b.key, name: b.name });
+      }
+    });
+    return out.length ? out : ROSTER.slice();
+  }
+  function profileRoster() {
+    try {
+      var raw = (typeof localStorage !== "undefined") && localStorage.getItem("pocket-garage-bikes");
+      return rosterFromBikes(raw ? JSON.parse(raw) : null);
+    } catch (e) { return ROSTER.slice(); }
+  }
   var BIKE_LOG_URL = "https://joshuapopps.github.io/bike-maintenance-log-pwa/";
   /* Sender-derived numbers, from the helper's own cited tables in
    * timing.js. Kept as literals here (the dyno handoff.js pattern:
@@ -53,9 +72,10 @@
     else b64 = btoa(unescape(encodeURIComponent(str)));
     return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
-  function bikeForKey(rosterKey) {
-    for (var i = 0; i < ROSTER.length; i++) {
-      if (ROSTER[i].rosterKey === rosterKey) return ROSTER[i];
+  function bikeForKey(rosterKey, roster) {
+    var list = (roster && roster.length) ? roster : ROSTER;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].rosterKey === rosterKey) return list[i];
     }
     return null;
   }
@@ -63,10 +83,11 @@
    * be sent. "Other" — or any free text that is none of the three —
    * has no roster key, so there is nothing to address the handoff
    * to. */
-  function isSendableBike(entry) {
+  function isSendableBike(entry, roster) {
     if (!entry || typeof entry.bike !== "string") return false;
-    for (var i = 0; i < ROSTER.length; i++) {
-      if (ROSTER[i].name === entry.bike) return true;
+    var list = (roster && roster.length) ? roster : profileRoster();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name === entry.bike) return true;
     }
     return false;
   }
@@ -104,18 +125,18 @@
   function timingSourceFor(entry) {
     return (entry.ignition === "dyna-2000i" ? DYNA_SOURCE + "; " : "") + FSM_SOURCE;
   }
-  function buildEnvelope(entry, bike) {
+  function buildEnvelope(entry, bike, roster) {
     var problem = validEntry(entry);
     if (problem) throw new Error("cannot send this log entry: " + problem + ".");
     if (!isSendableBike(entry)) {
       throw new Error("This entry is logged against \u201C" + entry.bike +
-        "\u201D, which is not one of the three roster bikes — log that job in the Bike Log by hand.");
+        "\u201D, which is not on your bike roster — log that job in the Bike Log by hand.");
     }
     /* No bike, no send. The helper stores no roster key on an
      * entry and has no default, no "most recent", and no name
      * inference — the caller must pass a roster bike the user
      * just picked. */
-    var rosterBike = bike && bike.rosterKey ? bikeForKey(bike.rosterKey) : null;
+    var rosterBike = bike && bike.rosterKey ? bikeForKey(bike.rosterKey, roster) : null;
     if (!rosterBike) {
       throw new Error("Pick which bike this timing job is for first — the timing helper does not know which bike a log entry belongs to.");
     }
@@ -142,8 +163,8 @@
       }
     };
   }
-  function buildUrl(entry, bike) {
-    var env = buildEnvelope(entry, bike);
+  function buildUrl(entry, bike, roster) {
+    var env = buildEnvelope(entry, bike, roster);
     var json = JSON.stringify(env);
     if (json.length > 8000) {
       throw new Error("That timing entry is too long to send — shorten the result or notes and try again.");
@@ -157,7 +178,7 @@
     CHECK_INTERVAL_MILES: CHECK_INTERVAL_MILES,
     SUGGESTED_TASK_NAME: SUGGESTED_TASK_NAME,
     INTERVAL_SOURCE: INTERVAL_SOURCE,
-    base64url: base64url, bikeForKey: bikeForKey,
+    base64url: base64url, bikeForKey: bikeForKey, rosterFromBikes: rosterFromBikes, profileRoster: profileRoster,
     isSendableBike: isSendableBike, validEntry: validEntry,
     finalAdvanceFor: finalAdvanceFor, timingSourceFor: timingSourceFor,
     buildEnvelope: buildEnvelope, buildUrl: buildUrl

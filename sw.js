@@ -1,7 +1,7 @@
 /* Ignition Timing Helper service worker — caches the app shell so the
  * helper works offline in the garage. Plain JavaScript, no runtime
  * download, no network at all. Version the cache name on release. */
-var CACHE = 'ignition-timing-helper-v7';
+var CACHE = 'ignition-timing-helper-v9';
 var ASSETS = [
   './', './index.html', './timing.js', './handoff.js', './app.js', './sw-update.js', './styles.css',
   './manifest.webmanifest',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', function (event) {
     caches.match(event.request, { ignoreSearch: true }).then(function (cached) {
       return cached || fetch(event.request).then(function (resp) {
         // Cache successful same-origin responses for offline use.
-        if (resp && resp.status === 200) {
+        if (resp && resp.status === 200 && new URL(event.request.url).origin === self.location.origin) {
           var copy = resp.clone();
           caches.open(CACHE).then(function (cache) {
             cache.put(event.request, copy);

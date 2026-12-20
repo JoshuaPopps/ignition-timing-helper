@@ -68,7 +68,7 @@ download and nothing to fetch from the network.
 To test after editing the engine:
 
 ```bash
-node test.js            # 84 engine tests, no dependencies
+node test.js            # 122 engine tests, no dependencies
 python3 test_ui.py      # real-browser UI test (Playwright, see TESTING.md)
 ```
 
@@ -157,17 +157,18 @@ The rules it follows:
 | `index.html` | App shell (Timing / Dyna 2000i / Mark Math / Tests / Reference / Log / About) |
 | `timing.js` | Engine + all sourced data (source of truth) |
 | `app.js` | UI — procedures, configurator, tests, log |
-| `test.js` | 84 engine tests — `node test.js` |
+| `test.js` | 122 engine tests — `node test.js` |
 | `test_ui.py` | Real-browser UI test (Playwright) — see TESTING.md |
 | `styles.css` | Shop-manual styling, big touch targets |
 | `sw.js` | Service worker — caches the app for offline use |
 | `manifest.webmanifest` | Install metadata (name, icons, colors) |
 | `icons/` | App icons (192/512 PNG + SVG) |
+| `LICENSE` / `NOTICE.md` | MIT license / third-party notices (embedded OFL fonts) |
 | `make_icons.py` | Renders the PNG icons from the flywheel-mark design |
 
 ## Testing
 
-See [TESTING.md](TESTING.md) for the full test log: 84 engine
+See [TESTING.md](TESTING.md) for the full test log: 122 engine
 tests (`node test.js`), a real-browser UI test that drives the
 actual app in headless Chromium (procedures, Dyna configurator,
 mark math, bench tests, reference, log, offline reload), and a
@@ -199,3 +200,7 @@ static-server check that every asset serves.
 ## License
 
 MIT. Do whatever you want with it — it's a garage tool.
+
+## Disclaimer
+
+Independent project. Not affiliated with or endorsed by Harley-Davidson, S&S Cycle, Keihin, or Clymer. All trademarks belong to their owners.

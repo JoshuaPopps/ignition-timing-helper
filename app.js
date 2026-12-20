@@ -29,7 +29,7 @@ function todayISO() {
 /* Bottom nav                                                          */
 /* ------------------------------------------------------------------ */
 
-var navButtons = document.querySelectorAll('.nav button');
+var navButtons = document.querySelectorAll('.nav button[data-view]');
 navButtons.forEach(function (btn) {
   btn.addEventListener('click', function () {
     navButtons.forEach(function (b) { b.classList.remove('active'); });
@@ -243,7 +243,7 @@ function renderSendPanel(entry) {
   }
   html.push('<p>Which bike is this job for? The timing log keeps a free-text bike name, ' +
     'so it cannot tell on its own — pick the roster bike.</p>');
-  Timing_Handoff.ROSTER.forEach(function (b) {
+  Timing_Handoff.profileRoster().forEach(function (b) {
     html.push('<label><input type="radio" name="send-bike" value="' + esc(b.rosterKey) + '"> ' +
       esc(b.name) + '</label>');
   });
@@ -266,9 +266,9 @@ function renderSendPanel(entry) {
       $('send-note').textContent = 'Pick a bike first.';
       return;
     }
-    var bike = Timing_Handoff.bikeForKey(picked.value);
+    var bike = Timing_Handoff.bikeForKey(picked.value, Timing_Handoff.profileRoster());
     try {
-      window.location.href = Timing_Handoff.buildUrl(entry, bike);
+      window.location.href = Timing_Handoff.buildUrl(entry, bike, Timing_Handoff.profileRoster());
     } catch (err) {
       $('send-note').textContent = 'Could not send: ' + err.message;
     }

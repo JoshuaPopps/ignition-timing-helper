@@ -26,6 +26,13 @@ import pathlib
 import socketserver
 import threading
 
+def goto_tab(page, selector):
+    """Click a nav tab, opening the More row first if it lives there."""
+    el = page.locator(selector).first
+    if not el.is_visible():
+        page.click("#nav-more")
+    el.click()
+
 ROOT = pathlib.Path(__file__).parent
 
 
@@ -141,7 +148,7 @@ def main():
             assert "curve 3" in page.inner_text("#d-suggest").lower()
 
             # 6. Mark math: 20° on an 8.5 in flywheel.
-            page.click(".nav button[data-view='view-marks']")
+            goto_tab(page, ".nav button[data-view='view-marks']")
             page.fill("#m-dia", "8.5")
             page.fill("#m-deg", "20")
             page.click("#m-run")
@@ -155,7 +162,7 @@ def main():
             assert "19.95" in page.inner_text("#m-out2"), "1.48 in back-converts to ~19.95°"
 
             # 7. Bench tests: coil pass, VOES pass, LED meaning.
-            page.click(".nav button[data-view='view-tests']")
+            goto_tab(page, ".nav button[data-view='view-tests']")
             page.fill("#c-prim", "2.8")
             page.fill("#c-sec", "11000")
             page.click("#c-run")
@@ -177,7 +184,7 @@ def main():
             assert "Over-current" in page.inner_text("#l-out")
 
             # 8. Reference tab renders with sources.
-            page.click(".nav button[data-view='view-reference']")
+            goto_tab(page, ".nav button[data-view='view-reference']")
             page.wait_for_selector("#reference .card table", timeout=10000)
             rtext = page.inner_text("#reference")
             assert "20° BTDC" in rtext
@@ -191,10 +198,10 @@ def main():
             page.wait_for_selector("#log-list .card", timeout=10000)
             ltext = page.inner_text("#log-list")
             assert "20° mark centered at 1200 rpm" in ltext, "saved entry missing from log"
-            assert "1995 Fat Boy" in ltext
+            assert "fat boy (demo)" in ltext.lower(), "log bike missing: %r" % ltext[:300]
 
             # 10. About tab renders.
-            page.click(".nav button[data-view='view-about']")
+            goto_tab(page, ".nav button[data-view='view-about']")
             assert "99482-98" in page.inner_text("#view-about")
 
             # 11. Offline: reload with the network cut — the service

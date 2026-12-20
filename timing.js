@@ -381,7 +381,7 @@ function ledMeaning(pattern) {
 /* Timing log — validation only; storage lives in app.js.             */
 /* ------------------------------------------------------------------ */
 
-var LOG_BIKES = ['1995 Fat Boy', '1990 Softail', '1947 Knucklehead', 'Other'];
+var LOG_BIKES = ['1995 Harley-Davidson Fat Boy (demo)', 'Other'];
 
 function validateLogEntry(e) {
   if (!e || typeof e !== 'object') throw new Error('Log entry must be an object.');

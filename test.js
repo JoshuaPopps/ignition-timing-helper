@@ -205,7 +205,7 @@ var BikeLog = require('../bike-maintenance-log-pwa/app.js');
 
 function sampleEntry(overrides) {
   var e = {
-    date: '2026-11-25', bike: '1995 Fat Boy', ignition: 'dyna-2000i',
+    date: '2026-11-25', bike: '1995 Harley-Davidson Fat Boy (demo)', ignition: 'dyna-2000i',
     method: 'dynamic', curve: 2,
     result: 'Mark centered at full advance, no ping on a test ride.',
     notes: 'Switched from curve 3 after pinging on curve 2 was cured — recheck after 500 miles.'
@@ -215,9 +215,10 @@ function sampleEntry(overrides) {
 }
 
 console.log('Handoff — timing entry to bike log');
-check('handoff roster is exactly b1/b2/b3 with the helper bike names',
-  H.ROSTER.map(function (b) { return b.rosterKey; }).join(',') === 'b1,b2,b3' &&
-  H.ROSTER.map(function (b) { return b.name; }).join('|') === '1995 Fat Boy|1990 Softail|1947 Knucklehead');
+check('handoff demo roster is the single Fat Boy; profile extends it',
+  H.ROSTER.map(function (b) { return b.rosterKey; }).join(',') === 'b1' &&
+  H.ROSTER[0].name === '1995 Harley-Davidson Fat Boy (demo)' &&
+  H.rosterFromBikes([{ key: 'b7', name: 'My Bike' }])[0].name === 'My Bike');
 check('handoff derived final-advance table matches timing.js DYNA.curves',
   [1, 2, 3, 4].every(function (c) { return H.DYNA_FINAL_ADVANCE_DEG[c] === T.DYNA.curves[c].finalDeg; }));
 check('handoff stock advance and check interval match timing.js FACTORY',
@@ -234,17 +235,17 @@ check('finalAdvanceFor: stock check, stock static, and Dyna with no curve are nu
   H.finalAdvanceFor(sampleEntry({ ignition: 'stock', method: 'check', curve: null })) === null &&
   H.finalAdvanceFor(sampleEntry({ ignition: 'stock', method: 'static', curve: null })) === null &&
   H.finalAdvanceFor(sampleEntry({ curve: null })) === null);
-check('entry is sendable only for the three roster bikes',
+check('entry is sendable only for a roster bike',
   H.isSendableBike(sampleEntry()) === true &&
   H.isSendableBike(sampleEntry({ bike: 'Other' })) === false &&
   H.isSendableBike(sampleEntry({ bike: 'Fat Boy' })) === false &&
   H.isSendableBike(sampleEntry({ bike: '1995 Fat Boy Bobber' })) === false);
 (function () {
-  var env = H.buildEnvelope(sampleEntry(), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  var env = H.buildEnvelope(sampleEntry(), { rosterKey: 'b1' });
   check('handoff envelope carries the entry verbatim plus the derived fields',
     env.format === 'pocket-garage-handoff' && env.version === 1 &&
     env.kind === 'timing-to-task' && env.from === 'ignition-timing-helper' &&
-    env.bike.rosterKey === 'b1' && env.bike.name === '1995 Fat Boy' &&
+    env.bike.rosterKey === 'b1' && env.bike.name === '1995 Harley-Davidson Fat Boy (demo)' &&
     env.payload.timing.date === '2026-11-25' &&
     env.payload.timing.ignition === 'dyna-2000i' &&
     env.payload.timing.method === 'dynamic' && env.payload.timing.curve === 2 &&
@@ -258,7 +259,7 @@ check('entry is sendable only for the three roster bikes',
     env.payload.intervalSource === 'FSM #99482-98 Ch. 1 + Ch. 8: check timing every 5,000 miles');
   check('stock entry sends curve null and the FSM-only source',
     (function () {
-      var s = H.buildEnvelope(sampleEntry({ ignition: 'stock', method: 'dynamic', curve: null }), { rosterKey: 'b2', name: '1990 Softail' });
+      var s = H.buildEnvelope(sampleEntry({ ignition: 'stock', method: 'dynamic', curve: null }), { rosterKey: 'b1' });
       return s.payload.timing.curve === null && s.payload.timing.finalAdvanceDeg === 20 &&
         s.payload.timing.source === 'FSM #99482-98 Ch. 1 + Ch. 8 (factory 20° BTDC check)';
     })());
@@ -273,19 +274,19 @@ throws('buildEnvelope throws with an unknown roster key', function () {
   H.buildEnvelope(sampleEntry(), { rosterKey: 'b9', name: 'No Such Bike' });
 });
 throws('buildEnvelope throws with an Other bike', function () {
-  H.buildEnvelope(sampleEntry({ bike: 'Other' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  H.buildEnvelope(sampleEntry({ bike: 'Other' }), { rosterKey: 'b1' });
 });
 throws('buildEnvelope throws with a free-text bike that is none of the three', function () {
-  H.buildEnvelope(sampleEntry({ bike: 'Fat Boy' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  H.buildEnvelope(sampleEntry({ bike: 'Fat Boy' }), { rosterKey: 'b1' });
 });
 throws('buildEnvelope throws with a Dyna curve of 5', function () {
-  H.buildEnvelope(sampleEntry({ curve: 5 }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  H.buildEnvelope(sampleEntry({ curve: 5 }), { rosterKey: 'b1' });
 });
 throws('buildEnvelope throws with a bad date', function () {
-  H.buildEnvelope(sampleEntry({ date: 'Nov 25' }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  H.buildEnvelope(sampleEntry({ date: 'Nov 25' }), { rosterKey: 'b1' });
 });
 (function () {
-  var url = H.buildUrl(sampleEntry(), { rosterKey: 'b1', name: '1995 Fat Boy' });
+  var url = H.buildUrl(sampleEntry(), { rosterKey: 'b1' });
   check('handoff url targets the bike log and round-trips through base64url',
     url.indexOf('https://joshuapopps.github.io/bike-maintenance-log-pwa/?handoff=') === 0 &&
     /^[-A-Za-z0-9_]+$/.test(url.split('handoff=')[1]));
@@ -294,7 +295,7 @@ throws('buildEnvelope throws with a bad date', function () {
     parsed.kind === 'timing-to-task' && parsed.payload.timing.finalAdvanceDeg === 35 &&
     parsed.payload.suggestedIntervalMiles === 5000);
   var store = BikeLog.emptyStore();
-  var rb = BikeLog.addBike(store, { name: '1995 Fat Boy', odometer: '10000' });
+  var rb = BikeLog.addBike(store, { name: '1995 Harley-Davidson Fat Boy (demo)', odometer: '10000' });
   var rid = Object.keys(store.bikes).filter(function (id) { return store.bikes[id] === rb; })[0];
   var res = BikeLog.resolvePocketHandoffBike(store, parsed);
   check('sent envelope resolves by name to the Fat Boy',
@@ -304,7 +305,7 @@ throws('buildEnvelope throws with a bad date', function () {
     draft.name === 'Ignition timing — check / adjust' && draft.existingTaskId === null &&
     draft.notes.indexOf('From the Ignition Timing Helper, 2026-11-25:') === 0);
   throws('buildUrl refuses an over-long entry instead of truncating it', function () {
-    H.buildUrl(sampleEntry({ result: new Array(9000).join('x') }), { rosterKey: 'b1', name: '1995 Fat Boy' });
+    H.buildUrl(sampleEntry({ result: new Array(9000).join('x') }), { rosterKey: 'b1' });
   });
 })();
 check('handoff wiring: log rows offer Send, the panel asks, send stays blocked',
@@ -318,7 +319,7 @@ check('handoff wiring: log rows offer Send, the panel asks, send stays blocked',
 check('sw.js precaches handoff.js', _sw.indexOf('handoff.js') >= 0);
 
 /* Service-worker update button wiring (sw-update.js). */
-check('sw.js caches v7', _sw.indexOf('ignition-timing-helper-v7') >= 0);
+check('sw.js caches v9', _sw.indexOf('ignition-timing-helper-v9') >= 0);
 check('sw.js activate deletes only own-prefix caches',
   _sw.indexOf("k !== CACHE && k.indexOf('ignition-timing-helper-') === 0") >= 0);
 check('sw.js precaches sw-update.js', _sw.indexOf('sw-update.js') >= 0);
@@ -334,5 +335,10 @@ check('sw-update.js vendored byte-identical to canonical',
   fs.readFileSync(path.join(__dirname, 'sw-update.js'), 'utf8') ===
   fs.readFileSync(path.join(__dirname, '..', '..', 'sw-update.js'), 'utf8'));
 
+check('LICENSE, NOTICE.md, and non-affiliation disclaimer ship',
+  require('fs').readFileSync(__dirname + '/LICENSE', 'utf8').indexOf('MIT License') === 0 &&
+  require('fs').readFileSync(__dirname + '/NOTICE.md', 'utf8').indexOf('SIL Open Font License 1.1') >= 0 &&
+  require('fs').readFileSync(__dirname + '/index.html', 'utf8')
+    .indexOf('Not affiliated with or endorsed by Harley-Davidson') >= 0);
 console.log('\n' + passed + ' passed, ' + failed + ' failed.');
 process.exit(failed ? 1 : 0);
