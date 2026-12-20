@@ -319,7 +319,7 @@ check('handoff wiring: log rows offer Send, the panel asks, send stays blocked',
 check('sw.js precaches handoff.js', _sw.indexOf('handoff.js') >= 0);
 
 /* Service-worker update button wiring (sw-update.js). */
-check('sw.js caches v14', _sw.indexOf('ignition-timing-helper-v14') >= 0);
+check('sw.js caches v14', _sw.indexOf('ignition-timing-helper-v15') >= 0);
 check('sw.js activate deletes only own-prefix caches',
   _sw.indexOf("k !== CACHE && k.indexOf('ignition-timing-helper-') === 0") >= 0);
 check('sw.js precaches sw-update.js', _sw.indexOf('sw-update.js') >= 0);
